@@ -72,9 +72,9 @@ nmap -sV 192.168.56.101
 
 **Resultado obtido:** o alvo respondeu ao ping (3 pacotes enviados, 3 recebidos, 0% de perda) e o Nmap identificou 23 portas TCP abertas em 12,25 segundos. Entre os serviços encontrados estão FTP na porta 21 (vsftpd 2.3.4) e também na 2121 (ProFTPD 1.3.1), SSH na 22, Telnet na 23, HTTP na 80 (Apache httpd 2.2.8) e na 8180 (Apache Tomcat/Coyote JSP engine 1.1), SMB nas portas 139 e 445 (Samba smbd 3.X – 4.X, workgroup WORKGROUP), MySQL na 3306 e PostgreSQL na 5432. São versões antigas, típicas de um ambiente intencionalmente vulnerável.
 
-![Reconhecimento com Nmap](images/01-nmap.jpg)
+![Reconhecimento com Nmap](imagens/images/01-nmap.jpg)
 
-![Continuação do resultado do Nmap](images/01b-nmap.jpg)
+![Continuação do resultado do Nmap](imagens/images/01b-nmap.jpg)
 
 ## Etapa 2 — Força bruta em FTP
 
@@ -91,9 +91,9 @@ medusa -h 192.168.56.101 -U wordlists/usuarios.txt -P wordlists/senhas.txt -M ft
 
 **Resultado obtido:** após testar as 16 combinações (4 usuários x 4 senhas), o Medusa encontrou uma credencial válida: `ACCOUNT FOUND: [ftp] Host: 192.168.56.101 User: msfadmin Password: msfadmin [SUCCESS]`. Ou seja, o usuário `msfadmin` usa como senha o próprio nome de usuário, uma credencial fraca e previsível. Os demais usuários testados (`user`, `service` e `admin`) não tiveram nenhuma senha da lista aceita.
 
-![Teste de força bruta em FTP](images/02-ftp-medusa.jpg)
+![Teste de força bruta em FTP](imagens/images/02-ftp-medusa.jpg)
 
-![Continuação do teste em FTP](images/02b-ftp-medusa.jpg)
+![Continuação do teste em FTP](imagens/images/02b-ftp-medusa.jpg)
 
 ## Etapa 3 — Automação de tentativas em formulário web (DVWA)
 
@@ -110,17 +110,17 @@ medusa -h 192.168.56.101 -U wordlists/usuarios.txt -P wordlists/senhas.txt -M we
 
 Antes do teste, o endereço do formulário foi confirmado no navegador do Kali (`http://192.168.56.101/dvwa/login.php`) e a mensagem exibida em uma tentativa com senha errada foi **"Login failed"**, que é o sinal usado pelo Medusa (`DENY-SIGNAL`) para reconhecer uma tentativa recusada.
 
-![Tela de login do DVWA](images/03-dvwa-login.jpg)
+![Tela de login do DVWA](imagens/images/03-dvwa-login.jpg)
 
-![Mensagem de falha de login do DVWA](images/03b-dvwa-login-failed.jpg)
+![Mensagem de falha de login do DVWA](imagens/images/03b-dvwa-login-failed.jpg)
 
 **Resultado obtido até aqui:** o módulo `web-form` do Medusa parou na primeira tentativa porque o DVWA responde ao envio do formulário com um redirecionamento HTTP 302, que esse módulo não trata. Como o desafio permite adaptar as ferramentas, o cenário web foi continuado com o Hydra, que lida com esse redirecionamento. Na primeira execução do Hydra, nenhum acesso foi encontrado; ao investigar com `curl`, foi identificado que o símbolo `&` dos campos do formulário estava sendo alterado para `6` ao colar o comando no terminal da máquina virtual, ou seja, o servidor recebia os campos errados. O login manual com o usuário `admin` e a senha padrão `password` foi confirmado no navegador, abrindo a página inicial do DVWA, o que mostra que a credencial fraca existe e que a falha estava na montagem do comando, não no alvo. Contornando o problema do símbolo, o Hydra foi executado novamente e encontrou a credencial: `login: admin  password: password`, com o resumo `1 valid password found` após 16 tentativas. Isso confirma, de forma automatizada, que o DVWA aceita a credencial padrão `admin` / `password`, uma senha presente em qualquer wordlist básica.
 
-![Erro do Medusa diante do redirecionamento 302 do DVWA](images/03c-dvwa-medusa-erro302.jpg)
+![Erro do Medusa diante do redirecionamento 302 do DVWA](imagens/images/03c-dvwa-medusa-erro302.jpg)
 
-![Validação manual do login no DVWA](images/03d-dvwa-logado.jpg)
+![Validação manual do login no DVWA](imagens/images/03d-dvwa-logado.jpg)
 
-![Hydra encontrando a credencial do DVWA](images/03e-dvwa-hydra.jpg)
+![Hydra encontrando a credencial do DVWA](imagens/images/03e-dvwa-hydra.jpg)
 
 ## Etapa 4 — Password spraying em SMB com enumeração de usuários
 
@@ -132,9 +132,9 @@ enum4linux 192.168.56.101 > enum4_output.txt
 
 A enumeração revelou, sem precisar de senha, o workgroup `WORKGROUP`, que o servidor aceita sessões nulas (usuário e senha vazios) e a lista de contas do sistema, incluindo `user`, `msfadmin` e `service`. Também foram identificados os compartilhamentos `print$`, `tmp`, `opt`, `IPC$` e `ADMIN$`; o compartilhamento `tmp` permitiu mapeamento e listagem sem autenticação.
 
-![Usuários enumerados com enum4linux](images/04a-enum4linux-usuarios.jpg)
+![Usuários enumerados com enum4linux](imagens/images/04a-enum4linux-usuarios.jpg)
 
-![Compartilhamentos enumerados com enum4linux](images/04b-enum4linux-compartilhamentos.jpg)
+![Compartilhamentos enumerados com enum4linux](imagens/images/04b-enum4linux-compartilhamentos.jpg)
 
 Com base nos usuários enumerados, foi realizado um *password spraying*: poucas senhas comuns testadas contra alguns usuários, em vez de muitas senhas contra um único usuário. Essa abordagem reduz o risco de bloqueio de conta e simula uma técnica comum em ataques reais.
 
@@ -147,9 +147,9 @@ medusa -h 192.168.56.101 -U smb_users.txt -P senhas_spray.txt -M smbnt -t 2 -T 5
 
 **Resultado obtido:** o Medusa encontrou uma credencial válida: `ACCOUNT FOUND: [smbnt] Host: 192.168.56.101 User: msfadmin Password: msfadmin [SUCCESS (ADMIN$ - Access Allowed)]`. É a mesma credencial fraca encontrada no FTP, o que mostra também o risco de reutilização da mesma senha em vários serviços. Os usuários `user`, `service` e `admin` não tiveram nenhuma senha da lista aceita no SMB.
 
-![Password spraying em SMB](images/04c-smb-medusa.jpg)
+![Password spraying em SMB](imagens/images/04c-smb-medusa.jpg)
 
-![Continuação do password spraying em SMB](images/04d-smb-medusa.jpg)
+![Continuação do password spraying em SMB](imagens/images/04d-smb-medusa.jpg)
 
 ## Validação dos acessos
 
@@ -157,7 +157,7 @@ Quando uma credencial válida foi encontrada, o acesso foi confirmado manualment
 
 - **FTP:** a credencial `msfadmin` / `msfadmin` encontrada pelo Medusa foi validada manualmente com o cliente `ftp`. O servidor respondeu `230 Login successful.` e o comando `ls` listou o diretório `vulnerable`, confirmando o acesso.
 
-![Validação manual do acesso FTP](images/02c-validacao-ftp.jpg)
+![Validação manual do acesso FTP](imagens/images/02c-validacao-ftp.jpg)
 
 - **DVWA:** o login manual com `admin` / `password` abriu a página inicial do DVWA, confirmando o uso da credencial padrão da aplicação.
 - **SMB:** o próprio Medusa confirmou o acesso ao compartilhamento administrativo, com a mensagem `ADMIN$ - Access Allowed` para `msfadmin` / `msfadmin`.
